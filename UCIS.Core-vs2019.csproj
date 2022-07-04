@@ -1,0 +1,222 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="Current" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProductVersion>9.0.30729</ProductVersion>
+    <SchemaVersion>2.0</SchemaVersion>
+    <ProjectGuid>{3200885C-E36B-400B-BE21-6209B47832E6}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <RootNamespace>UCIS</RootNamespace>
+    <AssemblyName>UCIS.Core</AssemblyName>
+    <TargetFrameworkVersion>v2.0</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+    <FileUpgradeFlags>
+    </FileUpgradeFlags>
+    <UpgradeBackupLocation>
+    </UpgradeBackupLocation>
+    <OldToolsVersion>3.5</OldToolsVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Management" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Xml" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Cache.cs" />
+    <Compile Include="Cci\CciCommand.cs" />
+    <Compile Include="Database.cs" />
+    <Compile Include="FBGUI\FBGUI.cs">
+    </Compile>
+    <Compile Include="NaCl\ACMEClient.cs" />
+    <Compile Include="NaCl\APIv2.cs">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="NaCl\crypto_box\curve25519xsalsa20poly1305.cs">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="NaCl\crypto_core\hsalsa20.cs">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="NaCl\crypto_core\salsa20.cs">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="NaCl\crypto_hashblocks\sha256.cs" />
+    <Compile Include="NaCl\crypto_hashblocks\sha512.cs">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="NaCl\crypto_hash\md5.cs" />
+    <Compile Include="NaCl\crypto_hash\sha1.cs" />
+    <Compile Include="NaCl\crypto_hash\sha256.cs" />
+    <Compile Include="NaCl\crypto_hash\sha512.cs">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="NaCl\crypto_onetimeauth\poly1305.cs">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="NaCl\crypto_scalarmult\curve25519.cs">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="NaCl\crypto_secretbox\xsalsa20poly1305.cs">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="NaCl\crypto_sign\ed25519.cs" />
+    <Compile Include="NaCl\crypto_sign\edwards25519sha512batch.cs">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="NaCl\crypto_stream\salsa20.cs">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="NaCl\crypto_stream\xsalsa20.cs">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="NaCl\crypto_verify\16.cs">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="NaCl\crypto_verify\32.cs">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="NaCl\Native.cs">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="NaCl\randombytes.cs">
+      <SubType>Code</SubType>
+    </Compile>
+    <Compile Include="NaCl\SSLUtils.cs" />
+    <Compile Include="NaCl\TLSStream.cs" />
+    <Compile Include="Net\ConnectionList.cs" />
+    <Compile Include="Net\HTTP.cs" />
+    <Compile Include="Net\HTTPContentProviders.cs" />
+    <Compile Include="Net\IHTTPContext.cs" />
+    <Compile Include="Net\INetworkConnection.cs" />
+    <Compile Include="Net\LinuxSocket.cs" />
+    <Compile Include="Net\Socket.cs" />
+    <Compile Include="Net\TCPServer.cs" />
+    <Compile Include="Net\TCPStream.cs" />
+    <Compile Include="Net\WebSocketPacketStream.cs" />
+    <Compile Include="Pml\Channels\ActivePmlChannel.cs" />
+    <Compile Include="Pml\Channels\PassivePmlChannel.cs" />
+    <Compile Include="Pml\Channels\PmlChannel.cs" />
+    <None Include="Pml\Elements\Array.cs" />
+    <Compile Include="Pml\Elements\Binary.cs" />
+    <Compile Include="Pml\Elements\Collection.cs" />
+    <Compile Include="Pml\Elements\Boolean.cs" />
+    <Compile Include="Pml\Elements\Dictionary.cs" />
+    <Compile Include="Pml\Elements\Element.cs" />
+    <Compile Include="Pml\Elements\Integer.cs" />
+    <Compile Include="Pml\Elements\Number.cs" />
+    <Compile Include="Pml\Elements\Null.cs" />
+    <Compile Include="Pml\Elements\String.cs" />
+    <Compile Include="Pml\Channels\IPmlChannel.cs" />
+    <Compile Include="Pml\IPmlCommunicator.cs" />
+    <Compile Include="Pml\IPmlRpc.cs" />
+    <Compile Include="Pml\PmlBuilder.cs" />
+    <Compile Include="Pml\PmlCommunicator2.cs" />
+    <Compile Include="Pml\RW\PmlJsonRW.cs" />
+    <Compile Include="Pml\RW\PmlAmfRW.cs" />
+    <Compile Include="Pml\RW\PmlPHPRW.cs" />
+    <Compile Include="Pml\RW\PmlBinaryRW.cs" />
+    <Compile Include="Pml\RW\IPmlRW.cs" />
+    <Compile Include="Pml\RW\PmlTextRW.cs" />
+    <Compile Include="Pml\RW\PmlXmlRW.cs" />
+    <Compile Include="Pml\Channels\TCPPmlChannel.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="ProtocolBuffers.cs" />
+    <Compile Include="Radio\Tuner.cs" />
+    <Compile Include="Remoting\RemotingManager.cs" />
+    <Compile Include="ThreadPool.cs" />
+    <Compile Include="USBLib\Communication\IUsbDevice.cs" />
+    <Compile Include="USBLib\Communication\IUsbDeviceRegistry.cs" />
+    <Compile Include="USBLib\Communication\LibUsb0\LibUsb0Registry.cs" />
+    <Compile Include="USBLib\Communication\LibUsb0\LibUsbDevice.cs" />
+    <Compile Include="USBLib\Communication\LibUsb0\Support.cs" />
+    <Compile Include="USBLib\Communication\LibUsb1\libusb1.cs" />
+    <Compile Include="USBLib\Communication\LibUsb1\LibUsb1Device.cs" />
+    <Compile Include="USBLib\Communication\LibUsb1\LibUsb1Registry.cs" />
+    <Compile Include="USBLib\Communication\UsbControlRequestType.cs" />
+    <Compile Include="USBLib\Descriptor\UsbDescriptorType.cs" />
+    <Compile Include="USBLib\Communication\UsbInterface.cs" />
+    <Compile Include="USBLib\Communication\USBIO\USBIODevice.cs" />
+    <Compile Include="USBLib\Communication\USBIO\USBIORegistry.cs" />
+    <Compile Include="USBLib\Communication\UsbPipeStream.cs" />
+    <Compile Include="USBLib\Communication\VBoxUSB.cs" />
+    <Compile Include="USBLib\Communication\WindowsUsbDeviceRegistry.cs" />
+    <Compile Include="USBLib\Communication\WinUsb\WinUsbDevice.cs" />
+    <Compile Include="USBLib\Communication\WinUsb\WinUsbRegistry.cs" />
+    <Compile Include="USBLib\Descriptor\UsbDescriptor.cs" />
+    <Compile Include="USBLib\Descriptor\UsbInfo.cs" />
+    <Compile Include="USBLib\Internal\Windows\SetupApi.cs" />
+    <Compile Include="USBLib\Internal\Windows\UsbApi.cs" />
+    <Compile Include="USBLib\Internal\Windows\Win32Kernel.cs" />
+    <Compile Include="USBLib\WindowsOverlappedAsyncResult.cs" />
+    <Compile Include="USBLib\Windows\Devices\DeviceNode.cs" />
+    <Compile Include="USBLib\Windows\USB\UsbController.cs" />
+    <Compile Include="USBLib\Windows\USB\UsbDevice.cs" />
+    <Compile Include="USBLib\Windows\USB\UsbHub.cs" />
+    <Compile Include="UTF8NoPreamble.cs" />
+    <Compile Include="Util\ArrayUtil.cs" />
+    <Compile Include="Util\AsyncResult.cs" />
+    <Compile Include="Util\AsyncStream.cs" />
+    <Compile Include="Util\CrossStream.cs" />
+    <Compile Include="Util\HoldStream.cs" />
+    <Compile Include="Util\INIReader.cs" />
+    <Compile Include="Util\PacketStream.cs" />
+    <Compile Include="Util\PipeStream.cs" />
+    <Compile Include="Util\PrebufferingStream.cs" />
+    <Compile Include="Util\QueuedPacketStream.cs" />
+    <Compile Include="Util\StreamUtil.cs" />
+    <Compile Include="Util\TapeArchive.cs" />
+    <Compile Include="Util\InteropUtil.cs" />
+    <Compile Include="Util\WorkQueue.cs" />
+    <Compile Include="VNCServer\IFramebuffer.cs" />
+    <Compile Include="VNCServer\VNCServer.cs" />
+    <Compile Include="Windows\ServiceManager.cs" />
+    <Compile Include="Windows\WindowsNamedPipe.cs" />
+    <Compile Include="Xml\PolicyFile.cs" />
+    <Compile Include="Xml\Server.cs" />
+    <Compile Include="Xml\Socket.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="FBGUI\cursor_topleft.png" />
+    <EmbeddedResource Include="FBGUI\cursor_move.png" />
+    <EmbeddedResource Include="FBGUI\cursor_left.png" />
+    <EmbeddedResource Include="FBGUI\cursor_arrow.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="FBGUI\cursor_hand.png" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="FBGUI\cursor_ibeam.png" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+  <!-- To modify your build process, add your task inside one of the targets below and uncomment it. 
+       Other similar extension points exist, see Microsoft.Common.targets.
+  <Target Name="BeforeBuild">
+  </Target>
+  <Target Name="AfterBuild">
+  </Target>
+  -->
+</Project>
