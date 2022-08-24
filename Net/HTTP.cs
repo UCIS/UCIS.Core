@@ -45,6 +45,7 @@ namespace UCIS.Net.HTTP {
 
 		public void Listen(EndPoint localep) {
 			ISocket listener = new FWSocket(localep.AddressFamily, SocketType.Stream, ProtocolType.Unspecified);
+			listener.SetSocketOption(SocketOptionLevel.Socket, SocketOptionName.ReuseAddress, true);
 			Listen(listener, localep);
 		}
 
