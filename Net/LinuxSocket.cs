@@ -9,7 +9,7 @@ using UCIS.Util;
 namespace UCIS.Net {
 	public class PosixException : Exception {
 		[DllImport("libc.so.6", SetLastError = true)]
-		[return: MarshalAs(UnmanagedType.LPStr)]
+		[return: MarshalAs(UnmanagedType.SysInt)]
 		static extern IntPtr strerror(int errno);
 
 		public static String GetErrorDescription(int errno) {
