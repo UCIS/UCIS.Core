@@ -593,7 +593,7 @@ namespace UCIS.Net.HTTP {
 			this.AllowGzipCompression = true;
 			if (socket != null) {
 				this.LocalEndPoint = socket.LocalEndPoint;
-				if (socket.AddressFamily == AddressFamily.InterNetwork) this.RemoteEndPoint = socket.RemoteEndPoint;
+				this.RemoteEndPoint = socket.RemoteEndPoint;
 				if (stream == null) {
 					socket.Blocking = true;
 					if (socket is Socket) stream = new NetworkStream((Socket)socket, true);
