@@ -357,7 +357,7 @@ namespace UCIS.Net.HTTP {
 						BytesWritten += count;
 						break;
 					case HTTPResponseStreamMode.Hybrid:
-						if (count > 1024 || (Buffer != null && Buffer.Length + count > 1024)) {
+						if (count > 16384 || (Buffer != null && Buffer.Length + count > 16384)) {
 							HybridSwitchToChunked();
 							if (count != 0) WriteChunked(buffer, offset, count);
 						} else {
@@ -783,7 +783,8 @@ namespace UCIS.Net.HTTP {
 				}
 				Response = new HTTPResponse(this);
 				RequestBody = new HTTPRequestBody(this, new HTTPInputStream(this));
-				Response.SendStatus(200);
+				if (RequestMethod == "HEAD") Response.SendStatus(204);
+				else Response.SendStatus(200);
 				SetResponseHeader("Date", DateTime.UtcNow.ToString("R"));
 				if (KeepAlive && KeepAliveMaxRequests > 1) {
 					SetResponseHeader("Connection", "Keep-Alive");
@@ -847,6 +848,7 @@ namespace UCIS.Net.HTTP {
 			switch (code) {
 				case 101: return "Switching Protocols";
 				case 200: return "OK";
+				case 204: return "No Content";
 				case 301: return "Moved Permanently";
 				case 302: return "Found";
 				case 303: return "See Other";
