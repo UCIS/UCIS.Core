@@ -256,14 +256,6 @@ namespace UCIS.Net {
 				throw new IOException(ex.Message, ex);
 			}
 		}
-		public override IAsyncResult BeginWrite(byte[] buffer, int offset, int size, AsyncCallback callback, object state) {
-			try {
-				return socket.BeginSend(buffer, offset, size, SocketFlags.None, callback, state);
-			} catch (Exception ex) {
-				if (ex is ThreadAbortException || ex is StackOverflowException || ex is OutOfMemoryException) throw;
-				throw new IOException(ex.Message, ex);
-			}
-		}
 		//public void Close(int timeout);
 		protected override void Dispose(bool disposing) {
 			if (disposing) {
@@ -286,9 +278,51 @@ namespace UCIS.Net {
 				throw new IOException(ex.Message, ex);
 			}
 		}
-		public override void EndWrite(IAsyncResult asyncResult) {
+		class AsyncResult : UCIS.Util.AsyncResultBase {
+			public Byte[] buffer;
+			public int offset;
+			public int size;
+			public int processed = 0;
+			public Boolean synchronously = true;
+			public AsyncResult(AsyncCallback callback, Object state) : base(callback, state) {
+			}
+			public void SetCompleted(Exception ex) {
+				base.SetCompleted(synchronously, ex);
+			}
+			public int WaitForCompletion() {
+				base.WaitForCompletion();
+				base.ThrowError();
+				return processed;
+			}
+		}
+		public override IAsyncResult BeginWrite(byte[] buffer, int offset, int size, AsyncCallback callback, object state) {
+			AsyncResult ar = new AsyncResult(callback, state) { buffer = buffer, offset = offset, size = size };
 			try {
-				socket.EndSend(asyncResult);
+				socket.BeginSend(buffer, offset, size, SocketFlags.None, AsyncWriteCallback, ar);
+			} catch (Exception ex) {
+				if (ex is ThreadAbortException || ex is StackOverflowException || ex is OutOfMemoryException) throw;
+				throw new IOException(ex.Message, ex);
+			}
+			return ar;
+		}
+		private void AsyncWriteCallback(IAsyncResult asyncResult) {
+			AsyncResult ar = (AsyncResult)asyncResult.AsyncState;
+			ar.synchronously &= ar.CompletedSynchronously;
+			try {
+				int sent = socket.EndSend(asyncResult);
+				ar.offset += sent;
+				ar.size -= sent;
+				ar.processed += sent;
+				if (ar.size > 0) socket.BeginSend(ar.buffer, ar.offset, ar.size, SocketFlags.None, AsyncWriteCallback, ar);
+				else ar.SetCompleted(null);
+			} catch (Exception ex) {
+				ar.SetCompleted(ex);
+			}
+		}
+		public override void EndWrite(IAsyncResult asyncResult) {
+			AsyncResult ar = (AsyncResult)asyncResult;
+			try {
+				ar.WaitForCompletion();
 			} catch (Exception ex) {
 				if (ex is ThreadAbortException || ex is StackOverflowException || ex is OutOfMemoryException) throw;
 				throw new IOException(ex.Message, ex);
@@ -308,8 +342,12 @@ namespace UCIS.Net {
 		public override void Write(byte[] buffer, int offset, int size) {
 			try {
 				//Assume the socket is in blocking mode and all data will be sent before returning
-				int sent = socket.Send(buffer, offset, size, SocketFlags.None);
-				if (sent < size) throw new EndOfStreamException();
+				while (size > 0) {
+					int sent = socket.Send(buffer, offset, size, SocketFlags.None);
+					if (sent <= 0) throw new EndOfStreamException();
+					size -= sent;
+					offset += sent;
+				}
 			} catch (Exception ex) {
 				if (ex is ThreadAbortException || ex is StackOverflowException || ex is OutOfMemoryException) throw;
 				throw new IOException(ex.Message, ex);
