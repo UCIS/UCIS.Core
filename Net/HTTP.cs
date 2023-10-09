@@ -1461,7 +1461,7 @@ namespace UCIS.Net.HTTP {
 		}
 	}
 	public class CachedVolatileStream : Stream {
-		int threshold = 1024 * 100;
+		int threshold = 1024 * 128;
 		Stream cache;
 		Stream source;
 		public override bool CanRead { get { return true; } }
@@ -1516,7 +1516,7 @@ namespace UCIS.Net.HTTP {
 		void MakeFileCache(Boolean preservePosition) {
 			if (cache is MemoryStream) {
 				String cacheFile = Path.GetRandomFileName();
-				Stream newCache = new FileStream(cacheFile, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.Read, 4096, FileOptions.DeleteOnClose | FileOptions.RandomAccess);
+				Stream newCache = new FileStream(cacheFile, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.Read, 1024 * 32, FileOptions.DeleteOnClose | FileOptions.RandomAccess);
 				long position = preservePosition ? cache.Position : -1;
 				cache.Seek(0, SeekOrigin.Begin);
 				((MemoryStream)cache).WriteTo(newCache);
@@ -1538,7 +1538,7 @@ namespace UCIS.Net.HTTP {
 					source = null;
 					break;
 				}
-				if (read < 0 || read > amount) throw new IOException();
+				if (read < 0) throw new IOException();
 				if ((cache is MemoryStream) && cache.Length + read > threshold) MakeFileCache(false);
 				cache.Write(buffer, 0, read);
 				if (amount != -1) amount -= read;
