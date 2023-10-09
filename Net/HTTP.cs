@@ -432,7 +432,13 @@ namespace UCIS.Net.HTTP {
 								Mode = HTTPResponseStreamMode.None;
 								break;
 							case HTTPResponseStreamMode.Chunked:
+								Boolean resetNoDelay = false;
+								if (Context.KeepAlive && Context.Socket != null && !Context.Socket.NoDelay) {
+									Context.Socket.NoDelay = true;
+									resetNoDelay = true;
+								}
 								WriteChunked(null, 0, 0);
+								if (resetNoDelay) Context.Socket.NoDelay = false;
 								Mode = HTTPResponseStreamMode.None;
 								break;
 							case HTTPResponseStreamMode.Buffered:
@@ -440,7 +446,13 @@ namespace UCIS.Net.HTTP {
 								long length = (Buffer == null) ? 0 : Buffer.Length;
 								Context.SetResponseHeader("Content-Length", length.ToString());
 								OutputStream = Context.BeginResponseData();
+								resetNoDelay = false;
+								if (Context.KeepAlive && Context.Socket != null && !Context.Socket.NoDelay && Buffer != null) {
+									Context.Socket.NoDelay = true;
+									resetNoDelay = true;
+								}
 								if (Buffer != null) Buffer.WriteTo(OutputStream);
+								if (resetNoDelay) Context.Socket.NoDelay = false;
 								Buffer = null;
 								Mode = HTTPResponseStreamMode.None;
 								break;
