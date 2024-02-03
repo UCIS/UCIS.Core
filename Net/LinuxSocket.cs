@@ -577,9 +577,11 @@ namespace UCIS.Net {
 		}
 		public void SetSocketOption(SocketOptionLevel optionLevel, SocketOptionName optionName, object optionValue) {
 			if (optionValue is MulticastOption) {
-				Byte[] mcast = new Byte[8];
-				((MulticastOption)optionValue).Group.GetAddressBytes().CopyTo(mcast, 0);
-				((MulticastOption)optionValue).LocalAddress.GetAddressBytes().CopyTo(mcast, 4);
+				MulticastOption mcopt = (MulticastOption)optionValue;
+				Byte[] mcast = new Byte[12];
+				mcopt.Group.GetAddressBytes().CopyTo(mcast, 0);
+				if (mcopt.LocalAddress != null) mcopt.LocalAddress.GetAddressBytes().CopyTo(mcast, 4); else IPAddress.Any.GetAddressBytes().CopyTo(mcast, 4);
+				BitConverter.GetBytes((int)mcopt.InterfaceIndex).CopyTo(mcast, 8);
 				SetSocketOption(optionLevel, optionName, mcast);
 			} else {
 				throw new ArgumentException("optname");
