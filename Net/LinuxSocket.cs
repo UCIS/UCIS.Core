@@ -58,13 +58,13 @@ namespace UCIS.Net {
 		[DllImport(lib, SetLastError = true)]
 		static extern int setsockopt(int fd, int level, int optname, [In] ref timeval optval, int optlen);
 		[DllImport(lib, SetLastError = true)]
-		static extern int send(int fd, ref Byte buf, UIntPtr n, int flags);
+		static extern IntPtr send(int fd, ref Byte buf, UIntPtr n, int flags);
 		[DllImport(lib, SetLastError = true)]
-		static extern int sendto(int fd, ref Byte buf, UIntPtr n, int flags, [In] Byte[] addr, int addr_len);
+		static extern IntPtr sendto(int fd, ref Byte buf, UIntPtr n, int flags, [In] Byte[] addr, int addr_len);
 		[DllImport(lib, SetLastError = true)]
-		static extern int recv(int fd, ref Byte buf, UIntPtr n, int flags);
+		static extern IntPtr recv(int fd, ref Byte buf, UIntPtr n, int flags);
 		[DllImport(lib, SetLastError = true)]
-		static extern int recvfrom(int fd, ref Byte buf, UIntPtr n, int flags, [Out] Byte[] addr, ref int addr_len);
+		static extern IntPtr recvfrom(int fd, ref Byte buf, UIntPtr n, int flags, [Out] Byte[] addr, ref int addr_len);
 		[DllImport(lib, SetLastError = true)]
 		static extern int accept4(int fd, IntPtr addr, IntPtr addr_len, int flags);
 		unsafe struct timeval {
@@ -372,7 +372,7 @@ namespace UCIS.Net {
 			if (offset < 0 || size < 0 || offset + size > buffer.Length) throw new ArgumentOutOfRangeException("offset");
 			int flags = ConvertFlags(socketFlags);
 			if (handle == -1) throw new ObjectDisposedException(objectname);
-			int ret = recv(handle, ref buffer[offset], (UIntPtr)size, flags);
+			int ret = (int)recv(handle, ref buffer[offset], (UIntPtr)size, flags);
 			if (ret == -1) throw new PosixException("recv");
 			return ret;
 		}
@@ -441,7 +441,7 @@ namespace UCIS.Net {
 			if (handle == -1) throw new ObjectDisposedException(objectname);
 			Byte[] addr = new Byte[128];
 			int addr_len = addr.Length;
-			int ret = recvfrom(handle, ref buffer[offset], (UIntPtr)size, flags, addr, ref addr_len);
+			int ret = (int)recvfrom(handle, ref buffer[offset], (UIntPtr)size, flags, addr, ref addr_len);
 			if (ret == -1) throw new PosixException("recvfrom");
 			if (addr_len < addr.Length) remoteEP = ConvertSocketAddress(addr, addr_len);
 			return ret;
@@ -460,7 +460,7 @@ namespace UCIS.Net {
 			if (offset < 0 || size < 0 || offset + size > buffer.Length) throw new ArgumentOutOfRangeException("offset");
 			int flags = ConvertFlags(socketFlags);
 			if (handle == -1) throw new ObjectDisposedException(objectname);
-			int ret = send(handle, ref buffer[offset], (UIntPtr)size, flags);
+			int ret = (int)send(handle, ref buffer[offset], (UIntPtr)size, flags);
 			if (ret == -1) throw new PosixException("send");
 			return ret;
 		}
@@ -479,7 +479,7 @@ namespace UCIS.Net {
 			if (handle == -1) throw new ObjectDisposedException(objectname);
 			Byte[] addr = ConvertSocketAddress(remoteEP);
 			int flags = ConvertFlags(socketFlags);
-			int ret = sendto(handle, ref buffer[offset], (UIntPtr)size, flags, addr, addr.Length);
+			int ret = (int)sendto(handle, ref buffer[offset], (UIntPtr)size, flags, addr, addr.Length);
 			if (ret == -1) throw new PosixException("sendto");
 			return ret;
 		}
@@ -685,7 +685,7 @@ namespace UCIS.Net {
 				return;
 			}
 			if (ar.Operation == 1) {
-				read = send(handle, ref ar.Buffer[ar.Offset], (UIntPtr)ar.Length, ar.Flags);
+				read = (int)send(handle, ref ar.Buffer[ar.Offset], (UIntPtr)ar.Length, ar.Flags);
 			} else if (ar.Operation == 2) {
 				Boolean wasBlocking = Blocking;
 				Blocking = false;
@@ -700,7 +700,7 @@ namespace UCIS.Net {
 				}
 				return;
 			} else {
-				read = recv(handle, ref ar.Buffer[ar.Offset], (UIntPtr)ar.Length, ar.Flags);
+				read = (int)recv(handle, ref ar.Buffer[ar.Offset], (UIntPtr)ar.Length, ar.Flags);
 				if (read == 0 && ar.Operation == 0) {
 					AsyncIOSetCompleted(ar, sync, null);
 					return;
