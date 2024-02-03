@@ -2237,6 +2237,12 @@ namespace UCIS.NaCl.crypto_sign {
 			for (int i = 0; i < mlen; ++i) sm[64 + i] = m[i];
 			crypto_getsignature(sm, m, mlen, sk);
 		}
+		public static unsafe Byte[] crypto_getsignature(Byte[] m, int moffset, int mlen, Byte[] sk) {
+			if (64 > sk.Length) throw new ArgumentException("key buffer is too small");
+			Byte[] sig = new byte[64];
+			fixed (Byte* sp = sig, mp = m, skp = sk) crypto_getsignature(sp, mp, mlen, skp);
+			return sig;
+		}
 		public static unsafe void crypto_getsignature(Byte* sig, Byte* m, int mlen, Byte* sk) {
 			Byte* az = stackalloc Byte[64];
 			sha512.crypto_hash(az, sk, 32);
