@@ -1567,8 +1567,12 @@ namespace UCIS.Net.HTTP {
 		public void SendErrorResponse(int state) {
 			String message = HTTPContext.GetMessageForStatus(state);
 			SendStatus(state, message);
-			SetResponseHeader("Content-Type", "text/plain");
-			WriteResponseData(Encoding.ASCII.GetBytes(String.Format("Error {0}: {1}", state, message)));
+			if (state != 204) {
+				SetResponseHeader("Content-Type", "text/plain");
+				WriteResponseData(Encoding.ASCII.GetBytes(String.Format("Error {0}: {1}", state, message)));
+			} else {
+				OpenResponseStream(HTTPResponseStreamMode.Direct).Close();
+			}
 		}
 		public Stream OpenResponseStream(HTTPResponseStreamMode mode) {
 			return context.OpenResponseStream(mode);
