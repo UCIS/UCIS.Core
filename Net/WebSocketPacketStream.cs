@@ -10,7 +10,6 @@ namespace UCIS.Net.HTTP {
 		PrebufferingStream baseStream;
 		Boolean closed = false;
 		Boolean binaryProtocol = false;
-		int wsProtocol = -1;
 
 		public WebSocketPacketStream(IHTTPContext context) {
 			try {
@@ -18,15 +17,12 @@ namespace UCIS.Net.HTTP {
 				Boolean ConnectionUpgrade = ConnectionHeader != null && ConnectionHeader.Contains("Upgrade");
 				Boolean UpgradeWebsocket = "WebSocket".Equals(context.RequestHeaders["Upgrade"], StringComparison.OrdinalIgnoreCase);
 				String SecWebSocketKey = context.RequestHeaders["Sec-WebSocket-Key"];
-				String SecWebSocketKey1 = context.RequestHeaders["Sec-WebSocket-Key1"];
-				String SecWebSocketKey2 = context.RequestHeaders["Sec-WebSocket-Key2"];
 				String SecWebSocketProtocol = context.RequestHeaders["Sec-WebSocket-Protocol"];
 				String[] SecWebSocketProtocols = SecWebSocketProtocol == null ? null : SecWebSocketProtocol.Split(',');
 				if (!ConnectionUpgrade || !UpgradeWebsocket) throw new InvalidOperationException("The HTTP context does not contain a WebSocket request");
 				if (SecWebSocketProtocols != null) SecWebSocketProtocols = Array.ConvertAll(SecWebSocketProtocols, s => s.Trim().ToLowerInvariant());
 				binaryProtocol = SecWebSocketProtocols != null && Array.IndexOf(SecWebSocketProtocols, "binary") != -1;
 				if (SecWebSocketKey != null) {
-					wsProtocol = 13;
 					String hashedKey;
 					using (SHA1 sha1 = SHA1Managed.Create()) {
 						Byte[] hashable = Encoding.ASCII.GetBytes(SecWebSocketKey + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11");
@@ -40,22 +36,6 @@ namespace UCIS.Net.HTTP {
 					if (SecWebSocketProtocols != null) context.Response.SetResponseHeader("Sec-WebSocket-Protocol", binaryProtocol ? "binary" : "base64");
 					Stream rawstream = context.GetDirectStream();
 					baseStream = rawstream as PrebufferingStream ?? new PrebufferingStream(rawstream);
-				} else if (SecWebSocketKey1 != null && SecWebSocketKey2 != null) {
-					wsProtocol = 100;
-					Byte[] key = new Byte[4 + 4 + 8];
-					CalculateHybi00MagicNumber(SecWebSocketKey1, key, 0);
-					CalculateHybi00MagicNumber(SecWebSocketKey2, key, 4);
-					context.Response.SendStatus(101);
-					context.Response.SetResponseHeader("Connection", "Upgrade");
-					context.Response.SetResponseHeader("Upgrade", "websocket");
-					if (SecWebSocketProtocols != null) context.Response.SetResponseHeader("Sec-WebSocket-Protocol", binaryProtocol ? "binary" : "base64");
-					context.Response.SendHeader("Sec-WebSocket-Origin", context.RequestHeaders["Origin"]);
-					context.Response.SendHeader("Sec-WebSocket-Location", (context.IsSecure ? "wss://" : "ws://") + context.RequestHeaders["Host"] + context.RequestPath);
-					Stream rawstream = context.GetDirectStream();
-					baseStream = rawstream as PrebufferingStream ?? new PrebufferingStream(rawstream);
-					baseStream.ReadAll(key, 8, 8);
-					using (MD5 md5 = MD5.Create()) key = md5.ComputeHash(key);
-					baseStream.Write(key, 0, key.Length);
 				} else {
 					throw new InvalidOperationException("Unsupported WebSocket request");
 				}
@@ -64,23 +44,6 @@ namespace UCIS.Net.HTTP {
 				if (baseStream != null) baseStream.Close();
 				throw;
 			}
-		}
-
-		private void CalculateHybi00MagicNumber(String s, Byte[] obuf, int opos) {
-			long number = 0;
-			long spaces = 0;
-			foreach (Char c in s) {
-				if (c == ' ') {
-					spaces++;
-				} else if (c >= '0' && c <= '9') {
-					number = number * 10 + (c - '0');
-				}
-			}
-			number /= spaces;
-			obuf[opos++] = (Byte)(number >> 24);
-			obuf[opos++] = (Byte)(number >> 16);
-			obuf[opos++] = (Byte)(number >> 8);
-			obuf[opos++] = (Byte)(number >> 0);
 		}
 
 		public override bool CanRead { get { return !closed && baseStream.CanRead; } }
@@ -124,110 +87,70 @@ namespace UCIS.Net.HTTP {
 		}
 		private int ReadRawMessage(out Byte[] payloadret) {
 			if (closed) throw new ObjectDisposedException("WebSocketPacketStream");
-			if (wsProtocol == 13) {
-				Byte[] multipartbuffer = null;
-				int multipartopcode = -1;
-				while (true) {
-					int flags = baseStream.ReadByte();
-					if (flags == -1) throw new EndOfStreamException();
-					UInt64 pllen = (byte)baseStream.ReadByte();
-					Boolean masked = (pllen & 128) != 0;
-					pllen &= 127;
-					if (pllen == 126) {
-						pllen = (uint)baseStream.ReadByte() << 8;
-						pllen |= (uint)baseStream.ReadByte();
-					} else if (pllen == 127) {
-						pllen = (ulong)baseStream.ReadByte() << 56;
-						pllen |= (ulong)baseStream.ReadByte() << 48;
-						pllen |= (ulong)baseStream.ReadByte() << 40;
-						pllen |= (ulong)baseStream.ReadByte() << 32;
-						pllen |= (uint)baseStream.ReadByte() << 24;
-						pllen |= (uint)baseStream.ReadByte() << 16;
-						pllen |= (uint)baseStream.ReadByte() << 8;
-						pllen |= (uint)baseStream.ReadByte();
-					}
-					Byte[] mask = new Byte[4];
-					if (masked) baseStream.ReadAll(mask, 0, mask.Length);
-					//Console.WriteLine("Read flags={0} masked={1} mask={2} len={3}", flags, masked, mask, pllen);
-					Byte[] payload = new Byte[pllen]; // + (4 - (pllen % 4))];
-					baseStream.ReadAll(payload, 0, (int)pllen);
-					if (masked) for (int i = 0; i < (int)pllen; i++) payload[i] ^= mask[i % 4];
-					int opcode = flags & 0x0f;
-					Boolean fin = (flags & 0x80) != 0;
-					if (opcode == 0) {
-						//Console.WriteLine("WebSocket received continuation frame type {0}!", multipartopcode);
-						Array.Resize(ref multipartbuffer, multipartbuffer.Length + payload.Length);
-						payload.CopyTo(multipartbuffer, multipartbuffer.Length - payload.Length);
-						opcode = -1;
-						if (fin) {
-							payload = multipartbuffer;
-							opcode = multipartopcode;
-							multipartbuffer = null;
-						}
-					} else if (!fin) {
-						//Console.WriteLine("WebSocket received non-fin frame type {0}!", opcode);
-						multipartbuffer = payload;
-						multipartopcode = opcode;
-						opcode = -1;
-					}
-					if (opcode == -1) {
-					} else if (opcode == 0) {
-						throw new NotSupportedException("WebSocket opcode 0 is not supported");
-					} else if (opcode == 1) {
-						payloadret = payload;
-						return 1; //text frame
-					} else if (opcode == 2) {
-						payloadret = payload;
-						return 2; //binary frame
-					} else if (opcode == 8) {
-						payloadret = null;
-						return 0; //end of stream
-					} else if (opcode == 9) {
-						//Console.WriteLine("WebSocket PING");
-						WriteProtocol13Frame(10, payload, 0, (int)pllen);
-					} else if (opcode == 10) { //PONG
-					} else {
-						//Console.WriteLine("WebSocket UNKNOWN OPCODE {0}", opcode);
-					}
+			Byte[] multipartbuffer = null;
+			int multipartopcode = -1;
+			while (true) {
+				int flags = baseStream.ReadByte();
+				if (flags == -1) throw new EndOfStreamException();
+				UInt64 pllen = (byte)baseStream.ReadByte();
+				Boolean masked = (pllen & 128) != 0;
+				pllen &= 127;
+				if (pllen == 126) {
+					pllen = (uint)baseStream.ReadByte() << 8;
+					pllen |= (uint)baseStream.ReadByte();
+				} else if (pllen == 127) {
+					pllen = (ulong)baseStream.ReadByte() << 56;
+					pllen |= (ulong)baseStream.ReadByte() << 48;
+					pllen |= (ulong)baseStream.ReadByte() << 40;
+					pllen |= (ulong)baseStream.ReadByte() << 32;
+					pllen |= (uint)baseStream.ReadByte() << 24;
+					pllen |= (uint)baseStream.ReadByte() << 16;
+					pllen |= (uint)baseStream.ReadByte() << 8;
+					pllen |= (uint)baseStream.ReadByte();
 				}
-			} else if (wsProtocol == 100) {
-				int frameType = baseStream.ReadByte();
-				if (frameType == -1) throw new EndOfStreamException();
-				if ((frameType & 0x80) != 0) {
-					int length = 0;
-					while (true) {
-						int b = baseStream.ReadByte();
-						if (b == -1) throw new EndOfStreamException();
-						length = (length << 7) | (b & 0x7f);
-						if ((b & 0x80) == 0) break;
+				Byte[] mask = new Byte[4];
+				if (masked) baseStream.ReadAll(mask, 0, mask.Length);
+				//Console.WriteLine("Read flags={0} masked={1} mask={2} len={3}", flags, masked, mask, pllen);
+				Byte[] payload = new Byte[pllen]; // + (4 - (pllen % 4))];
+				baseStream.ReadAll(payload, 0, (int)pllen);
+				if (masked) for (int i = 0; i < (int)pllen; i++) payload[i] ^= mask[i % 4];
+				int opcode = flags & 0x0f;
+				Boolean fin = (flags & 0x80) != 0;
+				if (opcode == 0) {
+					//Console.WriteLine("WebSocket received continuation frame type {0}!", multipartopcode);
+					Array.Resize(ref multipartbuffer, multipartbuffer.Length + payload.Length);
+					payload.CopyTo(multipartbuffer, multipartbuffer.Length - payload.Length);
+					opcode = -1;
+					if (fin) {
+						payload = multipartbuffer;
+						opcode = multipartopcode;
+						multipartbuffer = null;
 					}
-					Byte[] buffer = new Byte[length];
-					baseStream.ReadAll(buffer, 0, length);
-					if (frameType == 0xff && length == 0) {
-						payloadret = null;
-						return 0;
-					} else {
-						throw new InvalidOperationException();
-					}
+				} else if (!fin) {
+					//Console.WriteLine("WebSocket received non-fin frame type {0}!", opcode);
+					multipartbuffer = payload;
+					multipartopcode = opcode;
+					opcode = -1;
+				}
+				if (opcode == -1) {
+				} else if (opcode == 0) {
+					throw new NotSupportedException("WebSocket opcode 0 is not supported");
+				} else if (opcode == 1) {
+					payloadret = payload;
+					return 1; //text frame
+				} else if (opcode == 2) {
+					payloadret = payload;
+					return 2; //binary frame
+				} else if (opcode == 8) {
+					payloadret = null;
+					return 0; //end of stream
+				} else if (opcode == 9) {
+					//Console.WriteLine("WebSocket PING");
+					WriteProtocol13Frame(10, payload, 0, (int)pllen);
+				} else if (opcode == 10) { //PONG
 				} else {
-					using (MemoryStream ms = new MemoryStream()) {
-						while (true) {
-							int b = baseStream.ReadByte();
-							if (b == -1) throw new EndOfStreamException();
-							if (b == 0xff) break;
-							ms.WriteByte((Byte)b);
-						}
-						if (frameType == 0x00) {
-							ms.Seek(0, SeekOrigin.Begin);
-							payloadret = ms.ToArray();
-							return 1; //text frame
-						} else {
-							throw new InvalidOperationException();
-						}
-					}
+					//Console.WriteLine("WebSocket UNKNOWN OPCODE {0}", opcode);
 				}
-			} else {
-				throw new InvalidOperationException();
 			}
 		}
 		public override byte[] ReadPacket() {
@@ -252,17 +175,7 @@ namespace UCIS.Net.HTTP {
 		}
 		private void WriteRawMessage(Byte[] buffer, int offset, int count, Boolean binary) {
 			if (closed) throw new ObjectDisposedException("WebSocketPacketStream");
-			if (wsProtocol == 13) {
-				WriteProtocol13Frame(binary ? (Byte)0x2 : (Byte)0x1, buffer, offset, count);
-			} else if (wsProtocol == 100) {
-				Byte[] bytes = new Byte[2 + count];
-				bytes[0] = 0x00;
-				Buffer.BlockCopy(buffer, offset, bytes, 1, count);
-				bytes[1 + count] = 0xff;
-				baseStream.Write(bytes, 0, bytes.Length);
-			} else {
-				throw new InvalidOperationException();
-			}
+			WriteProtocol13Frame(binary ? (Byte)0x2 : (Byte)0x1, buffer, offset, count);
 		}
 		private void WriteProtocol13Frame(Byte opcode, Byte[] buffer, int offset, int count) {
 			int pllen = count;
