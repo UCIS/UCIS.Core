@@ -10,6 +10,7 @@ namespace UCIS.Net.HTTP {
 		PrebufferingStream baseStream;
 		Boolean closed = false;
 		Boolean binaryProtocol = false;
+		readonly Object writeLock = new Object();
 
 		public WebSocketPacketStream(IHTTPContext context) {
 			try {
@@ -85,8 +86,12 @@ namespace UCIS.Net.HTTP {
 			if (packet.Length > count) leftOver = ArrayUtil.Slice(packet, count);
 			return count;
 		}
-		private int ReadRawMessage(out Byte[] payloadret) {
+		/// <summary>Reads a complete message, without conversion</summary>
+		/// <param name="isText">True for a text message, false for a binary message</param>
+		/// <returns>The payload of the message, or null when the connection was closed</returns>
+		public Byte[] ReadRawMessage(out Boolean isText) {
 			if (closed) throw new ObjectDisposedException("WebSocketPacketStream");
+			if (leftOver != null) throw new InvalidOperationException("There is remaining data from a partial read");
 			Byte[] multipartbuffer = null;
 			int multipartopcode = -1;
 			while (true) {
@@ -136,14 +141,14 @@ namespace UCIS.Net.HTTP {
 				} else if (opcode == 0) {
 					throw new NotSupportedException("WebSocket opcode 0 is not supported");
 				} else if (opcode == 1) {
-					payloadret = payload;
-					return 1; //text frame
+					isText = true;
+					return payload;
 				} else if (opcode == 2) {
-					payloadret = payload;
-					return 2; //binary frame
+					isText = false;
+					return payload;
 				} else if (opcode == 8) {
-					payloadret = null;
-					return 0; //end of stream
+					isText = false;
+					return null; //end of stream
 				} else if (opcode == 9) {
 					//Console.WriteLine("WebSocket PING");
 					WriteProtocol13Frame(10, payload, 0, (int)pllen);
@@ -154,15 +159,10 @@ namespace UCIS.Net.HTTP {
 			}
 		}
 		public override byte[] ReadPacket() {
-			if (leftOver != null) throw new InvalidOperationException("There is remaining data from a partial read");
-			Byte[] payload;
-			int opcode = ReadRawMessage(out payload);
-			switch (opcode) {
-				case 0: return null;
-				case 1: return Convert.FromBase64String(Encoding.UTF8.GetString(payload));
-				case 2: return payload;
-				default: throw new InvalidOperationException("Internal error: unexpected frame type");
-			}
+			Boolean isText;
+			Byte[] payload = ReadRawMessage(out isText);
+			if (payload == null) return null;
+			return isText ? Convert.FromBase64String(Encoding.UTF8.GetString(payload)) : payload;
 		}
 		public override void Write(byte[] buffer, int offset, int count) {
 			if (!binaryProtocol) {
@@ -171,11 +171,13 @@ namespace UCIS.Net.HTTP {
 				offset = 0;
 				count = buffer.Length;
 			}
-			WriteRawMessage(buffer, offset, count, binaryProtocol);
+			WriteRawMessage(buffer, offset, count, !binaryProtocol);
 		}
-		private void WriteRawMessage(Byte[] buffer, int offset, int count, Boolean binary) {
+		/// <summary>Writes a message, without conversion</summary>
+		/// <param name="isText">True to send a text message (the data must be UTF-8), false to send a binary message</param>
+		public void WriteRawMessage(Byte[] buffer, int offset, int count, Boolean isText) {
 			if (closed) throw new ObjectDisposedException("WebSocketPacketStream");
-			WriteProtocol13Frame(binary ? (Byte)0x2 : (Byte)0x1, buffer, offset, count);
+			WriteProtocol13Frame(isText ? (Byte)0x1 : (Byte)0x2, buffer, offset, count);
 		}
 		private void WriteProtocol13Frame(Byte opcode, Byte[] buffer, int offset, int count) {
 			int pllen = count;
@@ -202,33 +204,28 @@ namespace UCIS.Net.HTTP {
 				wbuf[1] = (Byte)pllen;
 			}
 			Buffer.BlockCopy(buffer, offset, wbuf, hlen, count);
-			baseStream.Write(wbuf, 0, wbuf.Length);
+			// Frames can be written from several threads (including the pong from the reading thread); they must not interleave
+			lock (writeLock) baseStream.Write(wbuf, 0, wbuf.Length);
 		}
 
 		public String ReadTextMessage() {
-			if (leftOver != null) throw new InvalidOperationException("There is remaining data from a partial read");
-			Byte[] payload;
-			int opcode = ReadRawMessage(out payload);
-			switch (opcode) {
-				case 0: return null;
-				case 1:
-				case 2: return Encoding.UTF8.GetString(payload);
-				default: throw new InvalidOperationException("Internal error: unexpected frame type");
-			}
+			Boolean isText;
+			Byte[] payload = ReadRawMessage(out isText);
+			return payload == null ? null : Encoding.UTF8.GetString(payload);
 		}
 		public void WriteTextMessage(String message) {
 			Byte[] packet = Encoding.UTF8.GetBytes(message);
-			WriteRawMessage(packet, 0, packet.Length, false);
+			WriteRawMessage(packet, 0, packet.Length, true);
 		}
 
 		class AsyncResult : AsyncResultBase {
 			public Byte[] Buffer { get; private set; }
-			public int Opcode { get; private set; }
+			public Boolean IsText { get; private set; }
 			public ArraySegment<Byte> ToBuffer;
 			public AsyncResult(AsyncCallback callback, Object state) : base(callback, state) { }
-			public void SetCompleted(Boolean synchronously, Byte[] buffer, int opcode, Exception error) {
+			public void SetCompleted(Boolean synchronously, Byte[] buffer, Boolean isText, Exception error) {
 				this.Buffer = buffer;
-				this.Opcode = opcode;
+				this.IsText = isText;
 				base.SetCompleted(synchronously, error);
 			}
 			public new void WaitForCompletion() {
@@ -240,11 +237,11 @@ namespace UCIS.Net.HTTP {
 			AsyncResult myar = (AsyncResult)ar.AsyncState;
 			try {
 				baseStream.EndPrebuffering(ar);
-				Byte[] payload;
-				int opcode = ReadRawMessage(out payload);
-				myar.SetCompleted(ar.CompletedSynchronously, payload, opcode, null);
+				Boolean isText;
+				Byte[] payload = ReadRawMessage(out isText);
+				myar.SetCompleted(ar.CompletedSynchronously, payload, isText, null);
 			} catch (Exception ex) {
-				myar.SetCompleted(ar.CompletedSynchronously, null, 0, ex);
+				myar.SetCompleted(ar.CompletedSynchronously, null, false, ex);
 			}
 		}
 		public override IAsyncResult BeginReadPacket(AsyncCallback callback, object state) {
@@ -255,24 +252,27 @@ namespace UCIS.Net.HTTP {
 		}
 		public override byte[] EndReadPacket(IAsyncResult asyncResult) {
 			AsyncResult ar = (AsyncResult)asyncResult;
-			switch (ar.Opcode) {
-				case 0: return null;
-				case 1: return Convert.FromBase64String(Encoding.UTF8.GetString(ar.Buffer));
-				case 2: return ar.Buffer;
-				default: throw new InvalidOperationException("Internal error: unexpected frame type");
-			}
+			if (ar.Buffer == null) return null;
+			return ar.IsText ? Convert.FromBase64String(Encoding.UTF8.GetString(ar.Buffer)) : ar.Buffer;
+		}
+		public IAsyncResult BeginReadRawMessage(AsyncCallback callback, object state) {
+			return BeginReadPacket(callback, state);
+		}
+		/// <summary>Completes the read of a message, without conversion</summary>
+		/// <param name="isText">True for a text message, false for a binary message</param>
+		/// <returns>The payload of the message, or null when the connection was closed</returns>
+		public Byte[] EndReadRawMessage(IAsyncResult asyncResult, out Boolean isText) {
+			AsyncResult ar = (AsyncResult)asyncResult;
+			ar.WaitForCompletion();
+			isText = ar.IsText;
+			return ar.Buffer;
 		}
 		public IAsyncResult BeginReadTextMessage(AsyncCallback callback, object state) {
 			return BeginReadPacket(callback, state);
 		}
 		public String EndReadTextMessage(IAsyncResult asyncResult) {
 			AsyncResult ar = (AsyncResult)asyncResult;
-			switch (ar.Opcode) {
-				case 0: return null;
-				case 1:
-				case 2: return Encoding.UTF8.GetString(ar.Buffer);
-				default: throw new InvalidOperationException("Internal error: unexpected frame type");
-			}
+			return ar.Buffer == null ? null : Encoding.UTF8.GetString(ar.Buffer);
 		}
 
 		public override IAsyncResult BeginRead(byte[] buffer, int offset, int count, AsyncCallback callback, object state) {
@@ -280,7 +280,7 @@ namespace UCIS.Net.HTTP {
 			ar.ToBuffer = new ArraySegment<byte>(buffer, offset, count);
 			Byte[] packet = Interlocked.Exchange(ref leftOver, null);
 			if (packet != null) {
-				ar.SetCompleted(true, packet, 2, null);
+				ar.SetCompleted(true, packet, false, null);
 			} else {
 				baseStream.BeginPrebuffering(AsyncReadReady, ar);
 			}
